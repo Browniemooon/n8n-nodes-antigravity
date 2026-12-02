@@ -1,0 +1,32 @@
+name: Bug Report
+description: Report an issue with n8n-nodes-antigravity or n8n-antigravity-bridge
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Please redact all OAuth tokens, client secrets, and bridge Bearer tokens before submitting.
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Connection Mode
+      options:
+        - Local Antigravity Bridge (agy CLI - headless)
+        - Local Antigravity Bridge (agy CLI - ACP)
+        - Google Cloud OAuth2 (Vertex AI / Gemini Enterprise)
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Package / n8n / Node Versions
+      placeholder: "n8n 1.x / n8n-nodes-antigravity 0.1.0 / Node 22.x / OS"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Include steps to reproduce and any redacted error output.
+    validations:
+      required: true

@@ -1,0 +1,106 @@
+{
+  "name": "Google Antigravity - AI Agent with Memory (Google Cloud OAuth2)",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "chat-trigger-1",
+      "name": "When chat message received",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "You are a concise engineering assistant running inside n8n."
+        }
+      },
+      "id": "ai-agent-1",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.9,
+      "position": [520, 300]
+    },
+    {
+      "parameters": {
+        "connectionMode": "googleOAuth2",
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gemini-4-neon"
+        },
+        "locationOverride": "",
+        "options": {
+          "temperature": 0.4,
+          "maxOutputTokens": 2048,
+          "reasoningEffort": "medium",
+          "streaming": true,
+          "timeout": 120000,
+          "maxRetries": 2
+        }
+      },
+      "id": "antigravity-chat-model-oauth-1",
+      "name": "Google Antigravity Chat Model",
+      "type": "n8n-nodes-antigravity.googleAntigravityChatModel",
+      "typeVersion": 1,
+      "position": [440, 540],
+      "credentials": {
+        "googleAntigravityOAuth2Api": {
+          "id": "YOUR_OAUTH2_CREDENTIAL_ID",
+          "name": "Google Antigravity (Enterprise / Vertex) OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "contextWindowLength": 10
+      },
+      "id": "memory-buffer-1",
+      "name": "Simple Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [680, 540]
+    }
+  ],
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Antigravity Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

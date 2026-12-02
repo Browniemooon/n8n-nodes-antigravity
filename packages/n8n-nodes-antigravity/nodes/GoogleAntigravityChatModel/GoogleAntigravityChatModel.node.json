@@ -1,0 +1,21 @@
+{
+	"node": "n8n-nodes-antigravity.googleAntigravityChatModel",
+	"nodeVersion": "1.0",
+	"codexVersion": "1.0",
+	"categories": ["AI"],
+	"subcategories": {
+		"AI": ["Language Models"]
+	},
+	"resources": {
+		"credentialDocumentation": [
+			{
+				"url": "https://github.com/Browniemooon/n8n-nodes-antigravity#authentication-setup"
+			}
+		],
+		"primaryDocumentation": [
+			{
+				"url": "https://github.com/Browniemooon/n8n-nodes-antigravity#readme"
+			}
+		]
+	}
+}

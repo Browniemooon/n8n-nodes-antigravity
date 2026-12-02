@@ -1,0 +1,79 @@
+{
+  "name": "Google Antigravity - Basic LLM Chain (Local Bridge)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "manual-trigger-1",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "Summarize the key differences between synchronous and asynchronous agent workflows in three bullet points."
+      },
+      "id": "basic-llm-chain-1",
+      "name": "Basic LLM Chain",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.6,
+      "position": [500, 300]
+    },
+    {
+      "parameters": {
+        "connectionMode": "bridge",
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gemini-4-hydrogen"
+        },
+        "options": {
+          "reasoningEffort": "medium",
+          "streaming": true,
+          "timeout": 120000,
+          "maxRetries": 2
+        }
+      },
+      "id": "antigravity-chat-model-1",
+      "name": "Google Antigravity Chat Model",
+      "type": "n8n-nodes-antigravity.googleAntigravityChatModel",
+      "typeVersion": 1,
+      "position": [500, 520],
+      "credentials": {
+        "googleAntigravityBridgeApi": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "Google Antigravity Local Bridge API"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Antigravity Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

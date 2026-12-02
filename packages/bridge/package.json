@@ -1,0 +1,61 @@
+{
+  "name": "n8n-antigravity-bridge",
+  "version": "0.1.0",
+  "description": "Local HTTP/SSE bridge exposing the official unmodified Google Antigravity CLI (agy ACP and headless modes) for n8n workflows",
+  "license": "MIT",
+  "homepage": "https://github.com/Browniemooon/n8n-nodes-antigravity#readme",
+  "bugs": {
+    "url": "https://github.com/Browniemooon/n8n-nodes-antigravity/issues"
+  },
+  "author": {
+    "name": "Browniemooon",
+    "email": "Browniemooon@users.noreply.github.com",
+    "url": "https://github.com/Browniemooon"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Browniemooon/n8n-nodes-antigravity.git",
+    "directory": "packages/bridge"
+  },
+  "keywords": [
+    "n8n",
+    "antigravity",
+    "google-antigravity",
+    "agy",
+    "acp",
+    "bridge",
+    "langchain"
+  ],
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "bin": {
+    "antigravity-bridge": "dist/cli.js",
+    "n8n-antigravity-bridge": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src tests",
+    "test": "vitest run",
+    "start": "node dist/cli.js"
+  },
+  "dependencies": {
+    "@agentclientprotocol/sdk": "^2.12.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.32.0",
+    "@types/node": "^24.0.0",
+    "eslint": "^9.32.0",
+    "typescript": "^5.9.2",
+    "typescript-eslint": "^8.40.0",
+    "vitest": "^4.0.0"
+  }
+}

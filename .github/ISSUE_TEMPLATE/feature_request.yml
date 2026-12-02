@@ -1,0 +1,19 @@
+name: Feature Request
+description: Suggest an improvement for n8n-nodes-antigravity or the bundled Agent Skill
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Describe the feature
+      description: Explain the use case, n8n workflow benefit, and whether it applies to Bridge mode, Vertex OAuth2 mode, or the Agent Skill.
+    validations:
+      required: true
+  - type: checkboxes
+    id: compliance
+    attributes:
+      label: Terms of Service Compliance
+      options:
+        - label: This feature uses only official agy CLI interfaces or documented Google Cloud APIs (no OAuth token extraction or private endpoints).
+          required: true

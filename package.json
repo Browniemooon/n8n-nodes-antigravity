@@ -1,0 +1,27 @@
+{
+  "name": "n8n-nodes-antigravity-workspace",
+  "version": "0.1.0",
+  "private": true,
+  "description": "n8n community AI Chat Model node for Google Antigravity and compliant local agy CLI bridge",
+  "license": "MIT",
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "scripts": {
+    "build": "npm run build --workspace=packages/bridge && npm run build --workspace=packages/n8n-nodes-antigravity",
+    "lint": "npm run lint --workspace=packages/bridge && npm run lint --workspace=packages/n8n-nodes-antigravity",
+    "test": "npm run test --workspace=packages/bridge && npm run test --workspace=packages/n8n-nodes-antigravity",
+    "typecheck": "npm run typecheck --workspace=packages/bridge && npm run typecheck --workspace=packages/n8n-nodes-antigravity",
+    "pack:node": "npm pack --workspace=packages/n8n-nodes-antigravity",
+    "pack:bridge": "npm pack --workspace=packages/bridge",
+    "format": "prettier --write \"packages/**/*.{ts,js,mjs,json,md}\" \"skills/**/*.{md,mjs,json}\" \"examples/**/*.json\" \"*.md\" \".github/**/*.yml\"",
+    "format:check": "prettier --check \"packages/**/*.{ts,js,mjs,json,md}\" \"skills/**/*.{md,mjs,json}\" \"examples/**/*.json\" \"*.md\" \".github/**/*.yml\""
+  },
+  "devDependencies": {
+    "prettier": "3.6.2",
+    "typescript": "5.9.2"
+  }
+}
