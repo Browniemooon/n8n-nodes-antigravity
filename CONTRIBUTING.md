@@ -13,7 +13,7 @@ Pull requests must comply with Google's [Antigravity Terms of Service](https://a
 
 ## Local Development Setup
 
-Prerequisites: Node.js `>=20.19.0`, npm `>=10`.
+Prerequisites: Node.js `>=24.0.0` (required by upstream `n8n-workflow` -> `isolated-vm@7.x` when installing workspace devDependencies), npm `>=10`.
 
 ```bash
 npm install

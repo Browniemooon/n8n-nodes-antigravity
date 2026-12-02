@@ -75,7 +75,7 @@ node skills/n8n-nodes-antigravity/scripts/check-prereqs.mjs
 
 ### Prerequisites
 
-- **Node.js** `20.19.0` or later (`22.x` or `24.x` recommended)
+- **Node.js** `20.19.0` or later to run the standalone bridge (`24.0.0+` required when cloning/building this workspace from source due to upstream `n8n-workflow` / `isolated-vm`)
 - **n8n** supporting `@n8n/ai-node-sdk` / `n8n-workflow` `3.x`
 - Either:
   - Official Google Antigravity CLI (`agy`) installed and signed in *(for Local Bridge mode)*, **or**
