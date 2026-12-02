@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { AgyAcpClient } from '../src/acpClient.js';
 import type { SpawnFn } from '../src/agyRunner.js';
 
-function createFakeAcpServerProcess(): ChildProcess {
+function createFakeAcpServerProcess(failOnPrompt = false): ChildProcess {
 	const emitter = new EventEmitter() as EventEmitter & {
 		stdout: PassThrough;
 		stderr: PassThrough;
@@ -68,6 +68,16 @@ function createFakeAcpServerProcess(): ChildProcess {
 					}) + '\n',
 				);
 			} else if (msg.method === 'session/prompt') {
+				if (failOnPrompt) {
+					emitter.stdout.write(
+						JSON.stringify({
+							jsonrpc: '2.0',
+							id: msg.id,
+							error: { code: -32000, message: 'Authentication required' },
+						}) + '\n',
+					);
+					return;
+				}
 				emitter.stdout.write(
 					JSON.stringify({
 						jsonrpc: '2.0',
@@ -122,5 +132,21 @@ describe('AgyAcpClient', () => {
 		expect(response.content).toBe('ACP response OK');
 		expect(response.reasoning).toBe('Thinking...');
 		expect(response.finishReason).toBe('stop');
+	});
+
+	it('rejects immediately without waiting for timeout when session/prompt fails mid-wait', async () => {
+		const spawnImpl: SpawnFn = () => createFakeAcpServerProcess(true);
+		const client = new AgyAcpClient({ spawnImpl });
+
+		await expect(
+			client.runPrompt({
+				model: 'gemini-4-hydrogen',
+				timeoutMs: 30_000,
+				messages: [{ role: 'user', content: 'Trigger ACP error' }],
+			}),
+		).rejects.toMatchObject({
+			name: 'BridgeError',
+			code: 'AUTH_REQUIRED',
+		});
 	});
 });

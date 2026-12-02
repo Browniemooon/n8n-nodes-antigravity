@@ -25,11 +25,13 @@ node packages/bridge/dist/cli.js --generate-token
 | --- | --- | --- | --- |
 | `--host <host>` | `ANTIGRAVITY_BRIDGE_HOST` | `127.0.0.1` | Bind interface |
 | `--port <port>` | `ANTIGRAVITY_BRIDGE_PORT` | `17420` | HTTP/SSE listen port |
-| `--token <secret>` | `ANTIGRAVITY_BRIDGE_TOKEN` | unset | Static Bearer token |
-| `--generate-token` | — | `false` | Print and require a random 24-byte hex Bearer token |
+| `--token <secret>` | `ANTIGRAVITY_BRIDGE_TOKEN` | auto-generated | Static Bearer token (auto-generates random session token when omitted) |
+| `--generate-token` | — | `true` (when `--token` unset) | Force a fresh random 24-byte hex Bearer token on startup |
+| `--allow-unauthenticated` | — | `false` | Disable Bearer auth (permitted only on loopback `127.0.0.1` / `::1` / `localhost`) |
+| `--allow-custom-cwd` | — | `false` | Allow HTTP callers to pass `cwd` outside `--cwd` |
 | `--transport <mode>` | `ANTIGRAVITY_BRIDGE_TRANSPORT` | `headless` | `headless` or `acp` (`auto` accepted as well) |
 | `--cli-path <path>` | `AGY_CLI_PATH` | `agy` | Path to the `agy` executable |
-| `--cwd <dir>` | `ANTIGRAVITY_BRIDGE_CWD` | process cwd | Default working directory passed to `agy` sessions |
+| `--cwd <dir>` | `ANTIGRAVITY_BRIDGE_CWD` | process cwd | Workspace root directory passed to `agy` sessions |
 
 ## Endpoints
 
@@ -37,6 +39,6 @@ node packages/bridge/dist/cli.js --generate-token
 | --- | --- | --- |
 | `GET` | `/v1/health` | Verifies bridge status and checks `agy` installation/auth |
 | `GET` | `/v1/models` | Runs model discovery (`agy models`) with curated fallback |
-| `POST` | `/v1/chat` | Non-streaming (`stream: false`) JSON response or SSE stream (`stream: true`) |
+| `POST` | `/v1/chat/completions` | Requires `Content-Type: application/json`; returns JSON (`stream: false`) or SSE (`stream: true`) |
 
-All requests require `Authorization: Bearer <token>` when `--token` or `--generate-token` is active, verified with `crypto.timingSafeEqual`.
+All requests require `Authorization: Bearer <token>` (verified with `crypto.timingSafeEqual`), reject cross-origin browser `Origin` headers with `403`, confine HTTP `cwd` values within `--cwd` by default, and strip `ANTIGRAVITY_BRIDGE_*` / `N8N_*` environment variables before spawning `agy`.

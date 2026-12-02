@@ -79,6 +79,8 @@ export type BridgeErrorCode =
 	| 'TIMEOUT'
 	| 'BAD_REQUEST'
 	| 'UNAUTHORIZED'
+	| 'FORBIDDEN'
+	| 'UNSUPPORTED_MEDIA_TYPE'
 	| 'BRIDGE_ERROR';
 
 export interface BridgeHealthStatus {

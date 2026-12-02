@@ -1,11 +1,18 @@
 import { EventEmitter } from 'node:events';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import type { ChildProcess } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import {
 	AgyRunner,
+	appendCapped,
+	buildSanitizedChildEnv,
 	formatPromptFromRequest,
+	MAX_HEADLESS_PROMPT_CHARS_WIN32,
 	parseAgyModelsOutput,
+	resolveValidatedCwd,
 	type SpawnFn,
 } from '../src/agyRunner.js';
 import { BridgeError } from '../src/errors.js';
@@ -179,5 +186,48 @@ describe('AgyRunner', () => {
 		expect(caught).toBeInstanceOf(BridgeError);
 		expect((caught as BridgeError).code).toBe('CLI_NOT_FOUND');
 		expect((caught as BridgeError).status).toBe(503);
+	});
+
+	it('sanitizes bridge and n8n secret env vars, caps buffers, and validates cwd', () => {
+		const sanitized = buildSanitizedChildEnv({
+			PATH: '/usr/bin',
+			ANTIGRAVITY_BRIDGE_TOKEN: 'bridge-secret',
+			N8N_ENCRYPTION_KEY: 'n8n-secret',
+			NPM_TOKEN: 'npm-secret',
+			GITHUB_TOKEN: 'gh-secret',
+			KEEP_VAR: 'safe',
+		});
+		expect(sanitized.PATH).toBe('/usr/bin');
+		expect(sanitized.KEEP_VAR).toBe('safe');
+		expect(sanitized.ANTIGRAVITY_BRIDGE_TOKEN).toBeUndefined();
+		expect(sanitized.N8N_ENCRYPTION_KEY).toBeUndefined();
+		expect(sanitized.NPM_TOKEN).toBeUndefined();
+		expect(sanitized.GITHUB_TOKEN).toBeUndefined();
+
+		expect(appendCapped('abcdef', 'ghij', 6)).toBe('efghij');
+
+		const baseDir = mkdtempSync(join(tmpdir(), 'agy-cwd-base-'));
+		const subDir = join(baseDir, 'sub');
+		const outsideDir = mkdtempSync(join(tmpdir(), 'agy-cwd-out-'));
+		mkdirSync(subDir);
+		try {
+			expect(resolveValidatedCwd(subDir, baseDir)).toContain('sub');
+			expect(() => resolveValidatedCwd(outsideDir, baseDir)).toThrow(BridgeError);
+			expect(() => resolveValidatedCwd(join(baseDir, 'missing'), baseDir)).toThrow(BridgeError);
+		} finally {
+			rmSync(baseDir, { recursive: true, force: true });
+			rmSync(outsideDir, { recursive: true, force: true });
+		}
+	});
+
+	it('rejects oversized headless prompts on win32 before spawn', () => {
+		if (process.platform !== 'win32') return;
+		const runner = new AgyRunner();
+		expect(() =>
+			runner.buildHeadlessArgs({
+				model: 'gemini-4-hydrogen',
+				messages: [{ role: 'user', content: 'x'.repeat(MAX_HEADLESS_PROMPT_CHARS_WIN32 + 100) }],
+			}),
+		).toThrowError(BridgeError);
 	});
 });

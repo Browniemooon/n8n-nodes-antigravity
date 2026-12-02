@@ -8,13 +8,22 @@ import {
 	type ActiveSession,
 	type SessionConfigOption,
 } from '@agentclientprotocol/sdk';
-import { formatPromptFromRequest, type SpawnFn } from './agyRunner.js';
+import {
+	appendCapped,
+	buildSanitizedChildEnv,
+	formatPromptFromRequest,
+	resolveValidatedCwd,
+	type SpawnFn,
+} from './agyRunner.js';
 import { BridgeError, classifyCliError } from './errors.js';
 import type { BridgeChatRequest, BridgeChatResponse, BridgeStreamChunk } from './types.js';
+
+const MAX_BUFFERED_STDERR_CHARS = 16_384;
 
 export interface AcpClientOptions {
 	cliPath?: string;
 	defaultCwd?: string;
+	allowCustomCwd?: boolean;
 	spawnImpl?: SpawnFn;
 }
 
@@ -33,11 +42,13 @@ function findConfigOptionId(
 export class AgyAcpClient {
 	private readonly cliPath: string;
 	private readonly defaultCwd: string;
+	private readonly allowCustomCwd: boolean;
 	private readonly spawnImpl: SpawnFn;
 
 	constructor(options: AcpClientOptions = {}) {
 		this.cliPath = options.cliPath ?? 'agy';
 		this.defaultCwd = options.defaultCwd ?? process.cwd();
+		this.allowCustomCwd = options.allowCustomCwd === true;
 		this.spawnImpl = options.spawnImpl ?? ((cmd, args, opts) => spawn(cmd, args, opts));
 	}
 
@@ -45,11 +56,12 @@ export class AgyAcpClient {
 		request: BridgeChatRequest,
 		signal?: AbortSignal,
 	): AsyncIterable<BridgeStreamChunk> {
+		const validatedCwd = resolveValidatedCwd(request.cwd, this.defaultCwd, this.allowCustomCwd);
 		let child: ChildProcess;
 		try {
 			child = this.spawnImpl(this.cliPath, ['acp'], {
-				cwd: request.cwd ?? this.defaultCwd,
-				env: process.env,
+				cwd: validatedCwd,
+				env: buildSanitizedChildEnv(),
 				shell: false,
 				stdio: ['pipe', 'pipe', 'pipe'],
 			});
@@ -60,7 +72,7 @@ export class AgyAcpClient {
 		let stderr = '';
 		child.stderr?.setEncoding('utf8');
 		child.stderr?.on('data', (chunk: string) => {
-			stderr += chunk;
+			stderr = appendCapped(stderr, chunk, MAX_BUFFERED_STDERR_CHARS);
 		});
 
 		if (!child.stdout || !child.stdin) {
@@ -102,7 +114,7 @@ export class AgyAcpClient {
 			});
 
 			activeSession = await connection.agent
-				.buildSession(request.cwd ?? this.defaultCwd)
+				.buildSession(validatedCwd)
 				.start();
 
 			const configOptions = activeSession.newSessionResponse.configOptions;
@@ -132,16 +144,24 @@ export class AgyAcpClient {
 			const promptPromise = activeSession.prompt(promptText);
 			let promptSettled = false;
 			let promptError: unknown;
+			let rejectWaiter: ((err: unknown) => void) | null = null;
 			promptPromise.catch((err) => {
 				promptError = err;
 				promptSettled = true;
+				rejectWaiter?.(err);
 			});
 
 			while (true) {
 				if (promptSettled && promptError) {
 					throw promptError;
 				}
-				const next = await activeSession.nextUpdate();
+				const next = await Promise.race([
+					activeSession.nextUpdate(),
+					new Promise<never>((_, reject) => {
+						rejectWaiter = reject;
+					}),
+				]);
+				rejectWaiter = null;
 				if (next.kind === 'stop') {
 					const reason = next.stopReason === 'max_tokens' ? 'length' : next.stopReason === 'refusal' ? 'content-filter' : 'stop';
 					yield { type: 'finish', finishReason: reason };

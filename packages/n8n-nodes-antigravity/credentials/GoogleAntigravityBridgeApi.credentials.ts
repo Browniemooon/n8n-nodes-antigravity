@@ -39,7 +39,7 @@ export class GoogleAntigravityBridgeApi implements ICredentialType {
 			typeOptions: { password: true },
 			default: '',
 			description:
-				'Optional Bearer token if you started antigravity-bridge with --token or --generate-token',
+				'Bearer token printed by n8n-antigravity-bridge on startup (or passed via --token)',
 		},
 		{
 			displayName: 'Default Working Directory',
@@ -48,7 +48,7 @@ export class GoogleAntigravityBridgeApi implements ICredentialType {
 			default: '',
 			placeholder: '/path/to/workspace',
 			description:
-				'Optional workspace directory passed to agy sessions for context',
+				'Optional workspace directory passed to agy sessions (must sit inside the bridge --cwd root unless --allow-custom-cwd is enabled)',
 		},
 	];
 

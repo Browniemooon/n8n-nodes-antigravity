@@ -90,4 +90,35 @@ describe('Model discovery', () => {
 		expect(result.models.some((m) => m.id === 'text-embedding-005')).toBe(false);
 		expect(result.models.some((m) => m.id === 'imagen-3.0-generate-002')).toBe(false);
 	});
+
+	it('surfaces authentication and expiration failures even when allowFallback is enabled', async () => {
+		const auth: ResolvedAuthContext = {
+			mode: 'bridge',
+			credentialType: 'googleAntigravityBridgeApi',
+			baseUrl: 'http://127.0.0.1:17420',
+		};
+		const unauthorizedTransport: AntigravityTransport = {
+			async requestJson() {
+				throw { status: 401, message: 'Unauthorized' };
+			},
+			async requestStream() {
+				throw new Error('Unused');
+			},
+		};
+		await expect(discoverModels(auth, unauthorizedTransport, { allowFallback: true })).rejects.toMatchObject({
+			code: 'INVALID_CREDENTIALS',
+		});
+
+		const expiredTransport: AntigravityTransport = {
+			async requestJson() {
+				throw { message: 'invalid_grant: Token has been expired' };
+			},
+			async requestStream() {
+				throw new Error('Unused');
+			},
+		};
+		await expect(discoverModels(auth, expiredTransport, { allowFallback: true })).rejects.toMatchObject({
+			code: 'AUTH_EXPIRED',
+		});
+	});
 });

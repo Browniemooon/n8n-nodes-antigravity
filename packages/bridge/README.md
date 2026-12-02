@@ -27,8 +27,10 @@ However, Google explicitly permits calling the unmodified `agy` CLI via its offi
 3. Options:
    - `--host <host>`: Bind address (default: `127.0.0.1`)
    - `--port <port>`: Listen port (default: `17420`)
-   - `--token <secret>`: Require `Authorization: Bearer <secret>` on requests
-   - `--generate-token`: Generate a random session Bearer token on startup
+   - `--token <secret>`: Use an explicit `Authorization: Bearer <secret>` token (otherwise a random session token is generated automatically on startup)
+   - `--generate-token`: Force a fresh random session Bearer token
+   - `--allow-unauthenticated`: Disable Bearer auth (loopback hosts `127.0.0.1` / `::1` / `localhost` only)
+   - `--allow-custom-cwd`: Allow callers to request a working directory outside `--cwd`
    - `--transport <mode>`: `headless` (`agy -p --output-format stream-json`, default) or `acp` (`agy acp` via `@agentclientprotocol/sdk`)
    - `--cli-path <path>`: Explicit path to the `agy` binary
-   - `--cwd <dir>`: Default working directory for `agy` sessions
+   - `--cwd <dir>`: Workspace root directory for `agy` sessions

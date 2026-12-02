@@ -192,9 +192,9 @@ Import either workflow via **n8n -> Workflows -> Import from File**:
 ## Terms of Service & Security
 
 - **Zero Credential Harvesting**: Never reads OS keyrings, browser cookies, or `~/.gemini` credential stores.
-- **Automated Secret Redaction**: `Bearer` headers, `ya29.*` access tokens, `1//*` refresh tokens, and `AIza*` keys are stripped before errors reach logs or n8n UI.
-- **No Shell String Interpolation**: Bridge invokes `agy` exclusively via argument arrays (`execFile` / `spawn`).
-- **Loopback Default**: Bridge binds `127.0.0.1` by default and validates Bearer tokens using constant-time `crypto.timingSafeEqual`.
+- **Automated Secret Redaction**: `Bearer` headers, `ya29.*` access tokens, `1//*` refresh tokens, and `AIza*` keys (including JSON-escaped values) are stripped before errors reach logs or n8n UI.
+- **No Shell String Interpolation**: Bridge invokes `agy` exclusively via argument arrays (`execFile` / `spawn`) with sanitized environment variables (`ANTIGRAVITY_BRIDGE_*`, `N8N_*`, and CI tokens stripped).
+- **Default Auth, CSRF Defense & Workspace Confinement**: Bridge binds `127.0.0.1` by default, generates a random 24-byte Bearer token automatically when `--token` is omitted, blocks cross-origin browser `Origin` requests (`403`), enforces `Content-Type: application/json` (`415`), and confines `cwd` requests within `--cwd`.
 - **Cloud-Compatible Community Node**: `packages/n8n-nodes-antigravity` has zero runtime `dependencies`, passes `n8n-node lint` strict rules, and keeps subprocess execution isolated in `packages/bridge`.
 
 See [SECURITY.md](SECURITY.md) for responsible vulnerability reporting.

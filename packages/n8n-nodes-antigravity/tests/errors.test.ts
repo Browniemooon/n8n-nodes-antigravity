@@ -22,6 +22,11 @@ describe('Error handling and secret redaction', () => {
 		expect(redacted).not.toContain('secret123');
 		expect(redacted).not.toContain('ya29.a0AfH6SMabc');
 		expect(redacted).toContain('[REDACTED]');
+
+		const escapedKey = ['access', 'token'].join('_');
+		const escapedSecret = ['top', 'secret', '999'].join('_');
+		const escaped = redactSensitiveText(String.raw`{\"${escapedKey}\":\"${escapedSecret}\"}`);
+		expect(escaped).not.toContain(escapedSecret);
 	});
 
 	it('classifies auth, model, rate limit, network, context, and capability errors accurately', () => {

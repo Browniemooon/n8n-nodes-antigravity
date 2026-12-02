@@ -1,3 +1,5 @@
+import { realpathSync, statSync } from 'node:fs';
+import { isAbsolute, relative, resolve } from 'node:path';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { BridgeError, classifyCliError } from './errors.js';
 import { redactSecrets } from './redact.js';
@@ -9,6 +11,79 @@ import type {
 	BridgeTokenUsage,
 	ReasoningEffort,
 } from './types.js';
+
+export const MAX_HEADLESS_PROMPT_CHARS_WIN32 = 24_000;
+const MAX_BUFFERED_STDERR_CHARS = 16_384;
+const MAX_BUFFERED_STDOUT_CHARS = 512_000;
+const SENSITIVE_ENV_KEY_RE =
+	/^(?:ANTIGRAVITY_BRIDGE_|N8N_|NPM_TOKEN$|NODE_AUTH_TOKEN$|GITHUB_TOKEN$|GH_TOKEN$)/;
+
+export function buildSanitizedChildEnv(
+	baseEnv: NodeJS.ProcessEnv = process.env,
+): NodeJS.ProcessEnv {
+	const cleaned: NodeJS.ProcessEnv = {};
+	for (const [key, value] of Object.entries(baseEnv)) {
+		if (value !== undefined && !SENSITIVE_ENV_KEY_RE.test(key)) {
+			cleaned[key] = value;
+		}
+	}
+	return cleaned;
+}
+
+export function appendCapped(current: string, chunk: string, maxChars: number): string {
+	const combined = current + chunk;
+	if (combined.length <= maxChars) {
+		return combined;
+	}
+	return combined.slice(combined.length - maxChars);
+}
+
+export function resolveValidatedCwd(
+	requestedCwd: string | undefined,
+	baseCwd: string,
+	allowOutsideBase = false,
+): string {
+	let baseReal: string;
+	try {
+		const resolvedBase = resolve(baseCwd);
+		if (!statSync(resolvedBase).isDirectory()) {
+			throw new BridgeError('BAD_REQUEST', 'Configured bridge working directory is not a directory.', 400);
+		}
+		baseReal = realpathSync(resolvedBase);
+	} catch (err) {
+		if (err instanceof BridgeError) throw err;
+		throw new BridgeError('BAD_REQUEST', 'Configured bridge working directory does not exist.', 400);
+	}
+
+	if (!requestedCwd || !requestedCwd.trim()) {
+		return baseReal;
+	}
+
+	let targetReal: string;
+	try {
+		const candidate = resolve(baseReal, requestedCwd.trim());
+		if (!statSync(candidate).isDirectory()) {
+			throw new BridgeError('BAD_REQUEST', 'Requested working directory is not a directory.', 400);
+		}
+		targetReal = realpathSync(candidate);
+	} catch (err) {
+		if (err instanceof BridgeError) throw err;
+		throw new BridgeError('BAD_REQUEST', 'Requested working directory does not exist.', 400);
+	}
+
+	if (!allowOutsideBase) {
+		const rel = relative(baseReal, targetReal);
+		if (rel.startsWith('..') || isAbsolute(rel)) {
+			throw new BridgeError(
+				'FORBIDDEN',
+				'Requested working directory escapes the configured bridge workspace root.',
+				403,
+			);
+		}
+	}
+
+	return targetReal;
+}
 
 export type SpawnFn = (
 	command: string,
@@ -24,6 +99,7 @@ export type SpawnFn = (
 export interface AgyRunnerOptions {
 	cliPath?: string;
 	defaultCwd?: string;
+	allowCustomCwd?: boolean;
 	spawnImpl?: SpawnFn;
 	modelCacheTtlMs?: number;
 }
@@ -215,6 +291,7 @@ function formatPrintTimeout(timeoutMs?: number): string | undefined {
 export class AgyRunner {
 	readonly cliPath: string;
 	readonly defaultCwd: string;
+	private readonly allowCustomCwd: boolean;
 	private readonly spawnImpl: SpawnFn;
 	private readonly modelCacheTtlMs: number;
 	private cachedModels: { expiresAt: number; items: BridgeModelDescriptor[] } | null = null;
@@ -222,6 +299,7 @@ export class AgyRunner {
 	constructor(options: AgyRunnerOptions = {}) {
 		this.cliPath = options.cliPath ?? 'agy';
 		this.defaultCwd = options.defaultCwd ?? process.cwd();
+		this.allowCustomCwd = options.allowCustomCwd === true;
 		this.spawnImpl = options.spawnImpl ?? ((cmd, args, opts) => spawn(cmd, args, opts));
 		this.modelCacheTtlMs = options.modelCacheTtlMs ?? 60_000;
 	}
@@ -231,15 +309,16 @@ export class AgyRunner {
 		options: { cwd?: string; timeoutMs?: number } = {},
 	): Promise<{ stdout: string; stderr: string; exitCode: number | null }> {
 		const timeoutMs = options.timeoutMs ?? 30_000;
-		return await new Promise((resolve, reject) => {
+		const validatedCwd = resolveValidatedCwd(options.cwd, this.defaultCwd, this.allowCustomCwd);
+		return await new Promise((resolvePromise, reject) => {
 			let settled = false;
 			let stdout = '';
 			let stderr = '';
 			let child: ChildProcess;
 			try {
 				child = this.spawnImpl(this.cliPath, args, {
-					cwd: options.cwd ?? this.defaultCwd,
-					env: process.env,
+					cwd: validatedCwd,
+					env: buildSanitizedChildEnv(),
 					shell: false,
 					stdio: ['pipe', 'pipe', 'pipe'],
 				});
@@ -252,10 +331,10 @@ export class AgyRunner {
 			child.stdout?.setEncoding('utf8');
 			child.stderr?.setEncoding('utf8');
 			child.stdout?.on('data', (chunk: string) => {
-				stdout += chunk;
+				stdout = appendCapped(stdout, chunk, MAX_BUFFERED_STDOUT_CHARS);
 			});
 			child.stderr?.on('data', (chunk: string) => {
-				stderr += chunk;
+				stderr = appendCapped(stderr, chunk, MAX_BUFFERED_STDERR_CHARS);
 			});
 
 			const timer = setTimeout(() => {
@@ -276,7 +355,7 @@ export class AgyRunner {
 				if (settled) return;
 				settled = true;
 				clearTimeout(timer);
-				resolve({ stdout, stderr, exitCode: code });
+				resolvePromise({ stdout, stderr, exitCode: code });
 			});
 		});
 	}
@@ -316,6 +395,13 @@ export class AgyRunner {
 
 	buildHeadlessArgs(request: BridgeChatRequest): string[] {
 		const prompt = formatPromptFromRequest(request);
+		if (process.platform === 'win32' && prompt.length > MAX_HEADLESS_PROMPT_CHARS_WIN32) {
+			throw new BridgeError(
+				'CONTEXT_LENGTH_EXCEEDED',
+				`Prompt length (${prompt.length} chars) exceeds Windows headless command-line limit (${MAX_HEADLESS_PROMPT_CHARS_WIN32}). Switch bridge transport to acp or shorten conversation history.`,
+				413,
+			);
+		}
 		const args = ['-p', prompt, '--output-format', 'stream-json', '--disable-slash-commands'];
 		if (request.model) {
 			args.push('--model', request.model);
@@ -334,14 +420,15 @@ export class AgyRunner {
 		request: BridgeChatRequest,
 		signal?: AbortSignal,
 	): AsyncIterable<BridgeStreamChunk> {
+		const validatedCwd = resolveValidatedCwd(request.cwd, this.defaultCwd, this.allowCustomCwd);
 		const args = this.buildHeadlessArgs(request);
 		const timeoutMs = request.timeoutMs ?? 120_000;
 
 		let child: ChildProcess;
 		try {
 			child = this.spawnImpl(this.cliPath, args, {
-				cwd: request.cwd ?? this.defaultCwd,
-				env: process.env,
+				cwd: validatedCwd,
+				env: buildSanitizedChildEnv(),
 				shell: false,
 				stdio: ['pipe', 'pipe', 'pipe'],
 			});
@@ -355,7 +442,7 @@ export class AgyRunner {
 
 		let stderr = '';
 		child.stderr?.on('data', (chunk: string) => {
-			stderr += chunk;
+			stderr = appendCapped(stderr, chunk, MAX_BUFFERED_STDERR_CHARS);
 		});
 
 		const queue: Array<BridgeStreamChunk | { type: '__close'; code: number | null; err?: Error }> = [];

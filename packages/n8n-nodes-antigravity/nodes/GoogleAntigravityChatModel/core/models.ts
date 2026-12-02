@@ -335,11 +335,7 @@ export async function discoverModels(
 			classified.code === 'INVALID_CREDENTIALS' ||
 			classified.code === 'AUTH_EXPIRED'
 		) {
-			return {
-				models: allowFallback ? getCatalogModels(auth.mode) : [],
-				usedFallback: true,
-				warning: classified.message,
-			};
+			throw classified;
 		}
 		return {
 			models: getCatalogModels(auth.mode),
